@@ -3,10 +3,21 @@ const input=one('input[type=search]'),list=one('#list'),papers=all('article'),bu
 const withCode=one('#with-code'),withData=one('#with-data')
 let category='all',limit=9
 const clean=t=>t.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
-const index=papers.map(p=>clean(p.textContent+' '+p.dataset.search+' '+p.dataset.topic))
+const index=papers.map(p=>clean([...p.querySelectorAll('time,h3,.citation p,.related')].map(e=>e.textContent).join(' ')+' '+p.dataset.search))
+const compact=index.map(s=>s.replaceAll(' ',''))
+const slugs={W:'wireless',S:'sensors',I:'iot',R:'robotic',V:'vehicular',C:'cellular',D:'cognitive-radio',T:'information-theory',N:'network-optimization'}
+const keys=Object.keys(slugs)
+function setTopic(key){
+ reset(key)
+ const url=new URL(location.href)
+ if(key==='all')url.searchParams.delete('topic')
+ else url.searchParams.set('topic',slugs[key])
+ if(url.hash && url.hash!=='#publications')url.hash='publications'
+ if(location.protocol.startsWith('http'))history.replaceState(null,'',url)
+}
 function render(){
  const query=clean(input.value).split(' ')
- const matches=papers.filter((p,i)=>(category==='all'||p.dataset.topic.includes(category))&&(!withCode.checked||p.hasAttribute("data-code"))&&(!withData.checked||p.hasAttribute("data-dataset"))&&query.every(t=>index[i].includes(t) || index[i].replaceAll(" ","").includes(t)))
+ const matches=papers.filter((p,i)=>(category==='all'||p.dataset.topic.includes(category))&&(!withCode.checked||p.hasAttribute("data-code"))&&(!withData.checked||p.hasAttribute("data-dataset"))&&query.every(t=>index[i].includes(t) || compact[i].includes(t)))
  if(sort.value==='asc')matches.sort((a,b)=>Number(a.querySelector('time').innerText)-Number(b.querySelector('time').innerText))
  list.replaceChildren(...matches.slice(0,limit))
  buttons.forEach(b=>b.setAttribute('aria-pressed',b.value===category))
@@ -16,13 +27,13 @@ function render(){
  more.textContent='Show '+Math.min(9,Math.max(0,matches.length-limit))+' more'
 }
 function reset(t){category=t;limit=9;render()}
-buttons.forEach(b=>b.onclick=()=>reset(b.value))
+buttons.forEach(b=>b.onclick=()=>setTopic(b.value))
 function clearResources(){withCode.checked=withData.checked=false}
-all('[data-filter]').forEach(a=>a.onclick=()=>{input.value='';clearResources();reset(a.dataset.filter)})
-one('.empty button').onclick=()=>{input.value='';clearResources();reset('all')}
+all('[data-filter]').forEach(a=>a.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();input.value='';clearResources();setTopic(a.dataset.filter);one('#publications').scrollIntoView()})
+one('.empty button').onclick=()=>{input.value='';clearResources();setTopic('all')}
 withCode.onchange=withData.onchange=input.oninput=sort.onchange=()=>reset(category)
 more.onclick=()=>{limit+=9;render()}
-render()
+reset(keys.find(k=>slugs[k]===new URLSearchParams(location.search).get('topic'))||'all')
 // An illustrative mesh over a surface of overlapping radio waves.
 const c=one('canvas'),g=c.getContext('2d')
 function draw(){
